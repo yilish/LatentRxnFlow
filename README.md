@@ -117,6 +117,23 @@ The important compatibility settings are:
 The newer bounded `film_residual` head and condition-embedding path do not
 match this checkpoint.
 
+### Stochastic Top-K decoding for Table 3
+
+Use the epoch 490 checkpoint and test pickle listed above. See the
+[Top-K guide](TOPK.md) for the tested Python 3.10 environment, sampling
+schedule and ranking rules. From the repository root, run
+
+```bash
+OMP_NUM_THREADS=1 WANDB_MODE=disabled python eval_topk.py --out experiments/top5 --chunk 16 --workers 8
+python check_ranked.py experiments/top5
+```
+
+The evaluator uses 20 RK4 steps, perturbs the fused decoder embedding and
+keeps the first five distinct predictions in sampling order. The full
+USPTO-MIT rerun reached 90.2% Top-1 and 94.0% Top-5. See
+`experiments/top5/ranked.csv` for the candidates and `metrics.json` in the
+same directory for accuracies. Use a fresh output directory for each run.
+
 ## What Is Not Included
 
 The repository intentionally excludes local artifacts:
