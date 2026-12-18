@@ -3,7 +3,7 @@
 **[Driving Reaction Trajectories via Latent Flow Matching](https://doi.org/10.1145/3770855.3819042)**<br>
 Yili Shen and Xiangliang Zhang · KDD 2026 AI for Sciences Oral · Jeju, Korea
 
-[arXiv](https://arxiv.org/abs/2602.10476) · [KDD slides](https://yilish.github.io/files/latentrxnflow-kdd2026-slides.pdf) · [Results](#uspto-mit-results) · [Reproduce Table 3](#reproduce-table-3) · [Training](#training) · [Citation](#citation)
+[arXiv](https://arxiv.org/abs/2602.10476) · [KDD slides](https://yilish.github.io/files/latentrxnflow-kdd2026-slides.pdf) · [Results](#uspto-mit-results) · [Quick start](#quick-start) · [Reproduce Table 3](#reproduce-table-3) · [Training](#training) · [Citation](#citation)
 
 LatentRxnFlow predicts the major product of a chemical reaction and lets you inspect how the prediction changes along the way. It learns a continuous path between reactant and product embeddings from paired examples alone.
 
@@ -35,38 +35,43 @@ Top-k product prediction accuracy (%) from [Table 3](https://arxiv.org/pdf/2602.
 | Flow without FiLM conditioning | 90.1 | 91.0 | 91.7 | 92.1 | 92.5 |
 | **LatentRxnFlow** | **90.2** | **91.8** | **92.9** | **94.0** | **94.8** |
 
-## Reproduce Table 3
+## Quick start
 
-The data loader, YAML configs and stochastic evaluator are on the [reproducibility branch](https://github.com/yilish/LatentRxnFlow/tree/codex/reproducibility-files). The commands below pin the revision used for the full Top-5 rerun. Keep this page open as you work, since that revision has an earlier README.
+The default branch includes the [data loader](data/uspto_main_product.py), [configs](configs), [training script](train_latentrxnflow.py) and both evaluators. Clone once and run all commands from the repository root.
 
 ```bash
 git clone https://github.com/yilish/LatentRxnFlow.git
 cd LatentRxnFlow
-git switch --detach 4e7b065d2c56d2cf050c01935608e36567f2bc24
 ```
 
-### Required inputs
-
-The repository does not include trained weights, preprocessed data or a raw SMILES preprocessing pipeline. For the published model, place these two files at the paths below. The [Top-K guide](https://github.com/yilish/LatentRxnFlow/blob/4e7b065d2c56d2cf050c01935608e36567f2bc24/TOPK.md) lists their SHA-256 checksums and the full sampling schedule.
-
-```text
-checkpoints/flow_nerf_baseline_epoch_490.pt
-data/test_data_rr_only_condition.pickle
-```
-
-To use other locations, pass `--checkpoint PATH` and `--pickle PATH` to `eval_topk.py`.
-
-Run the remaining commands from the repository root.
-
-### Stochastic Top-5 evaluation
-
-The rerun used Linux, Python 3.10, PyTorch 2.4.0 with CUDA 12.1, RDKit 2024.03.3 and one RTX 3090.
+For stochastic Top-K evaluation, create a Python 3.10 environment. The published rerun used Linux, PyTorch 2.4.0 with CUDA 12.1, RDKit 2024.03.3 and one RTX 3090. For training or single-prediction evaluation, skip to the [Python 3.7 setup](#single-prediction-evaluation).
 
 ```bash
 conda create -n latentrxnflow-topk python=3.10 -y
 conda activate latentrxnflow-topk
 python -m pip install torch==2.4.0 --index-url https://download.pytorch.org/whl/cu121
 python -m pip install -r requirements-topk.txt
+python eval_topk.py --help
+```
+
+## Reproduce Table 3
+
+### Required inputs
+
+The repository does not include trained weights, preprocessed data or a raw SMILES preprocessing pipeline. Place the epoch 490 checkpoint and USPTO-MIT test pickle at the paths below. See the [Top-K guide](TOPK.md) for SHA-256 checksums and the sampling schedule.
+
+```text
+checkpoints/flow_nerf_baseline_epoch_490.pt
+data/test_data_rr_only_condition.pickle
+```
+
+To use other locations, pass `--checkpoint PATH` and `--pickle PATH` to [eval_topk.py](eval_topk.py).
+
+### Stochastic Top-5 evaluation
+
+With the [Python 3.10 environment](#quick-start) active and both inputs in place, start with a small run before evaluating the full test set.
+
+```bash
 export OMP_NUM_THREADS=1 WANDB_MODE=disabled
 
 # Check the first 400 reactions
@@ -87,11 +92,11 @@ The evaluator integrates once per reaction using 20 RK4 steps, then perturbs the
 | `ranked.csv` | Retained candidates, ranks, noise scales, target and predicted SMILES, and hit flags |
 | `metrics.json` | Run settings, reaction count and cumulative accuracy at each rank |
 
-The [full rerun](https://github.com/yilish/LatentRxnFlow/blob/4e7b065d2c56d2cf050c01935608e36567f2bc24/TOPK.md#full-rerun-results) scored **36,058/39,988 Top-1** and **37,582/39,988 Top-5**. Top-1 differed from the original run by one reaction. Both scores match Table 3 to one decimal place.
+The [full rerun](TOPK.md#full-rerun-results) scored **36,058/39,988 Top-1** and **37,582/39,988 Top-5**. Top-1 differed from the original run by one reaction. Both scores match Table 3 to one decimal place.
 
 ### Single-prediction evaluation
 
-For one prediction per reaction, use the original Python 3.7 environment and the epoch 490 configuration. This path uses 20 Heun steps and writes `eval_results.json` under the run directory in `experiments/`.
+For one prediction per reaction, use the original [Python 3.7 environment](environment.yml) and the [epoch 490 configuration](configs/reproduce_epoch490_test_9017.yaml) with the [same two inputs](#required-inputs). This path uses 20 Heun steps and writes `eval_results.json` under the run directory in `experiments/`.
 
 ```bash
 conda env create -f environment.yml
@@ -101,13 +106,13 @@ python eval_multigpu.py --config configs/reproduce_epoch490_test_9017.yaml
 
 Check the log for `[Checkpoint] loaded.` before interpreting the score. The single-prediction evaluator can continue with random weights if the checkpoint is missing.
 
-The expected `ode_delta` accuracy is approximately **90.17%**. For validation, place `data/valid_data_rr_only_condition.pickle` alongside the test file and use `configs/reproduce_epoch490_valid.yaml`.
+The expected `ode_delta` accuracy is approximately **90.17%**. For validation, place `data/valid_data_rr_only_condition.pickle` alongside the test file and use [configs/reproduce_epoch490_valid.yaml](configs/reproduce_epoch490_valid.yaml).
 
 ## Training
 
-Use the same pinned checkout and activate the Python 3.7 environment above. Prepare NERF-format pickles containing lists of reaction dictionaries. The [data guide](https://github.com/yilish/LatentRxnFlow/blob/4e7b065d2c56d2cf050c01935608e36567f2bc24/data/README.md) describes the graph and token fields. For fingerprint conditioning, include `condition_fp` and `condition_num`.
+Create and activate the [Python 3.7 environment](#single-prediction-evaluation) from the repository root. Prepare NERF-format pickles containing lists of reaction dictionaries. The [data guide](data/README.md) describes the graph and token fields. For fingerprint conditioning, include `condition_fp` and `condition_num`.
 
-In [configs/base.yaml](https://github.com/yilish/LatentRxnFlow/blob/4e7b065d2c56d2cf050c01935608e36567f2bc24/configs/base.yaml), update these two entries under the existing `data` section, keeping the other settings.
+In [configs/base.yaml](configs/base.yaml), update these two entries under the existing `data` section, keeping the other settings.
 
 ```yaml
 data:
