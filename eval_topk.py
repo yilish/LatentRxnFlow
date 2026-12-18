@@ -21,7 +21,7 @@ from utils.data_utils import result2mol
 SIGMAS = [0.] + [3. * i / 99 for i in range(99)]
 
 
-def build_model(cfg, checkpoint, device):
+def init_model(cfg, device):
     a = SimpleArgs()
     a.model = SimpleNamespace(**cfg)
     a.model.film_s_gamma = 1.0
@@ -29,13 +29,17 @@ def build_model(cfg, checkpoint, device):
     a.model.cond_drop_prob = 0.2
     a.model.force_zero_cond = False
     dec = DecoderConfig(delta_source="ode", input_mode="fuse", ode_method="heun")
-    model = FlowNERFModel(
+    return FlowNERFModel(
         args=a, decoder_cfg=dec, nfe=5,
         **{k: cfg[k] for k in ("latent_dim", "cond_dim", "time_embed_dim", "ntoken",
                                "flow_weight", "detach_encoder_for_flow", "flow_sampling_cfg",
                                "fm_sigma", "use_conditional_flow")}).to(device)
+
+
+def build_model(cfg, checkpoint, device):
     if not checkpoint.is_file():
         raise FileNotFoundError(str(checkpoint))
+    model = init_model(cfg, device)
     load_checkpoint(model, {"checkpoint_path": str(checkpoint)})
     model.eval()
     return model

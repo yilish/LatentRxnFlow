@@ -37,22 +37,36 @@ Top-k product prediction accuracy (%) from [Table 3](https://arxiv.org/pdf/2602.
 
 ## Quick start
 
-The default branch includes the [data loader](data/uspto_main_product.py), [configs](configs), [training script](train_latentrxnflow.py) and both evaluators. Clone once and run all commands from the repository root.
+Clone the default branch and run the commands below from the repository root. The CPU test runs without a GPU, trained weights or a dataset. To reproduce the paper, you will also need the [checkpoint and preprocessed test data](#required-inputs).
 
 ```bash
 git clone https://github.com/yilish/LatentRxnFlow.git
 cd LatentRxnFlow
 ```
 
-For stochastic Top-K evaluation, create a Python 3.10 environment. The published rerun used Linux, PyTorch 2.4.0 with CUDA 12.1, RDKit 2024.03.3 and one RTX 3090. For training or single-prediction evaluation, skip to the [Python 3.7 setup](#single-prediction-evaluation).
+Create a Python 3.10 environment for the smoke test and stochastic Top-K evaluation. For [training](#training) or [single-prediction evaluation](#single-prediction-evaluation), use the separate Python 3.7 environment below.
 
 ```bash
 conda create -n latentrxnflow-topk python=3.10 -y
 conda activate latentrxnflow-topk
-python -m pip install torch==2.4.0 --index-url https://download.pytorch.org/whl/cu121
-python -m pip install -r requirements-topk.txt
-python eval_topk.py --help
 ```
+
+Choose **one** PyTorch installation command for your platform.
+
+| Platform | Command |
+|:---|:---|
+| Linux with CUDA 12.1 (Table 3 rerun) | `python -m pip install torch==2.4.0 --index-url https://download.pytorch.org/whl/cu121` |
+| Linux CPU | `python -m pip install torch==2.4.0 --index-url https://download.pytorch.org/whl/cpu` |
+| macOS on Apple silicon | `python -m pip install torch==2.4.0` |
+
+Install the remaining dependencies and run the [CPU smoke test](smoke_test.py).
+
+```bash
+python -m pip install -r requirements-topk.txt
+python smoke_test.py
+```
+
+Look for `CPU smoke test passed`. The test loads a synthetic two-atom example, runs the flow model with random weights, decodes 100 candidates and checks the ranking. It only verifies the pipeline. It does not measure prediction accuracy.
 
 ## Reproduce Table 3
 
@@ -69,7 +83,7 @@ To use other locations, pass `--checkpoint PATH` and `--pickle PATH` to [eval_to
 
 ### Stochastic Top-5 evaluation
 
-With the [Python 3.10 environment](#quick-start) active and both inputs in place, start with a small run before evaluating the full test set.
+The full rerun used Linux, PyTorch 2.4.0 with CUDA 12.1, RDKit 2024.03.3 and one RTX 3090. With the [Python 3.10 environment](#quick-start) active and both inputs in place, start with a small run before evaluating the full test set.
 
 ```bash
 export OMP_NUM_THREADS=1 WANDB_MODE=disabled
@@ -120,7 +134,7 @@ data:
   eval_pickle_path: data/valid_reactions.pkl
 ```
 
-For a single dataset, leave both paths null and set `pickle_path`, `train_ratio` and `eval_ratio` under `data`. The training script logs to Weights & Biases, so sign in before starting.
+For a single dataset, leave both paths null and set `pickle_path`, `train_ratio` and `eval_ratio` under `data`. The [training script](train_latentrxnflow.py) logs to Weights & Biases, so sign in before starting.
 
 ```bash
 wandb login
