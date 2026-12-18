@@ -4,12 +4,20 @@ Run [eval_topk.py](eval_topk.py) from the repository root to reproduce the stoch
 
 ## Inputs and environment
 
-Use the same two local inputs as the legacy test evaluation. SHA-256 values from the rerun are listed below. Neither the checkpoint nor the dataset is bundled.
+From the repository root, download the [release assets](https://github.com/yilish/LatentRxnFlow/releases/tag/epoch-490) with the standard-library helper.
+
+```bash
+python download_assets.py
+```
+
+The helper verifies the following SHA-256 hashes of the installed files after decompression.
 
 ```text
-35b0ecf2de3bd6ddf009d62918f12d3de86580c2f2dbbf689ec6d1e6f81fab91  checkpoints/flow_nerf_baseline_epoch_490.pt
+63f34a6d8786850a7f9bb9c63e38a44524678945d899c06a4a8af2cdb6e4ba08  checkpoints/flow_nerf_baseline_epoch_490.pt
 74d31e4d8682b8dbce885f6643b51e7b36f9aa37e607487cd13587f97560639e  data/test_data_rr_only_condition.pickle
 ```
+
+The released checkpoint contains only `model_state`. All 366 tensors match the original training checkpoint (SHA-256 `35b0ecf2de3bd6ddf009d62918f12d3de86580c2f2dbbf689ec6d1e6f81fab91`). The downloader accepts either checkpoint. Pass `--checkpoint` and `--pickle` to the evaluator to use custom paths.
 
 The rerun used Linux, Python 3.10.18, PyTorch 2.4.0+cu121, RDKit 2024.03.3 and one RTX 3090. For a new Python 3.10 environment, the following commands install the main dependencies of that setup. The repository's original Python 3.7 environment differs from the one used here.
 
@@ -20,7 +28,7 @@ python -m pip install -r requirements-topk.txt
 
 ## Generate and inspect
 
-Run from the repository root. Give each run a new output directory. To use files elsewhere, append `--checkpoint /path/to/model.pt --pickle /path/to/test.pickle`.
+Run from the repository root. Give each run a new output directory.
 
 ```bash
 export OMP_NUM_THREADS=1 WANDB_MODE=disabled

@@ -3,7 +3,7 @@
 **[Driving Reaction Trajectories via Latent Flow Matching](https://doi.org/10.1145/3770855.3819042)**<br>
 Yili Shen and Xiangliang Zhang · KDD 2026 AI for Sciences Oral · Jeju, Korea
 
-[arXiv](https://arxiv.org/abs/2602.10476) · [KDD slides](https://yilish.github.io/files/latentrxnflow-kdd2026-slides.pdf) · [Results](#uspto-mit-results) · [Quick start](#quick-start) · [Reproduce Table 3](#reproduce-table-3) · [Training](#training) · [Citation](#citation)
+[arXiv](https://arxiv.org/abs/2602.10476) · [KDD slides](https://yilish.github.io/files/latentrxnflow-kdd2026-slides.pdf) · [Results](#uspto-mit-results) · [Weights & data](https://github.com/yilish/LatentRxnFlow/releases/tag/epoch-490) · [Quick start](#quick-start) · [Reproduce Table 3](#reproduce-table-3) · [Training](#training) · [Citation](#citation)
 
 LatentRxnFlow predicts the major product of a chemical reaction and lets you inspect how the prediction changes along the way. It learns a continuous path between reactant and product embeddings from paired examples alone.
 
@@ -72,14 +72,22 @@ Look for `CPU smoke test passed`. The test loads a synthetic two-atom example, r
 
 ### Required inputs
 
-The repository does not include trained weights, preprocessed data or a raw SMILES preprocessing pipeline. Place the epoch 490 checkpoint and USPTO-MIT test pickle at the paths below. See the [Top-K guide](TOPK.md) for SHA-256 checksums and the sampling schedule.
+From the repository root, run the following command to download the [epoch 490 weights and USPTO-MIT test set](https://github.com/yilish/LatentRxnFlow/releases/tag/epoch-490) (about 88 MB).
 
-```text
-checkpoints/flow_nerf_baseline_epoch_490.pt
-data/test_data_rr_only_condition.pickle
+```bash
+python download_assets.py
 ```
 
-To use other locations, pass `--checkpoint PATH` and `--pickle PATH` to [eval_topk.py](eval_topk.py).
+The [downloader](download_assets.py) needs only the Python standard library. It decompresses each split, verifies SHA-256 checksums and installs the files at the paths below. It skips matching files and stops if a local file has an unexpected checksum. Use `python download_assets.py --all` for every split (about 411 MB to download and 4.73 GB installed).
+
+| Direct download | Size | Installed path |
+|:---|---:|:---|
+| [Epoch 490 weights](https://github.com/yilish/LatentRxnFlow/releases/download/epoch-490/flow_nerf_baseline_epoch_490.pt) | 58.4 MB | `checkpoints/flow_nerf_baseline_epoch_490.pt` |
+| [Test · 39,988 reactions](https://github.com/yilish/LatentRxnFlow/releases/download/epoch-490/test_data_rr_only_condition.pickle.gz) | 29.5 MB | `data/test_data_rr_only_condition.pickle` |
+| [Validation · 29,983 reactions](https://github.com/yilish/LatentRxnFlow/releases/download/epoch-490/valid_data_rr_only_condition.pickle.gz) | 22.1 MB | `data/valid_data_rr_only_condition.pickle` |
+| [Training · 408,792 reactions](https://github.com/yilish/LatentRxnFlow/releases/download/epoch-490/train_data_rr_only_condition.pickle.gz) | 301.3 MB | `data/train_data_rr_only_condition.pickle` |
+
+For manual downloads, verify the files against [SHA256SUMS](https://github.com/yilish/LatentRxnFlow/releases/download/epoch-490/SHA256SUMS) before decompressing the `.gz` files. The checkpoint contains the original model tensors without optimizer state. See the [data guide](data/README.md) for provenance and the [Top-K guide](TOPK.md) for scoring details.
 
 ### Stochastic Top-5 evaluation
 
@@ -106,7 +114,7 @@ The evaluator integrates once per reaction using 20 RK4 steps, then perturbs the
 | `ranked.csv` | Retained candidates, ranks, noise scales, target and predicted SMILES, and hit flags |
 | `metrics.json` | Run settings, reaction count and cumulative accuracy at each rank |
 
-The [full rerun](TOPK.md#full-rerun-results) scored **36,058/39,988 Top-1** and **37,582/39,988 Top-5**. Top-1 differed from the original run by one reaction. Both scores match Table 3 to one decimal place.
+For the first 400 reactions, the reference run produced **355 Top-1** and **377 Top-5** hits. The [full rerun](TOPK.md#full-rerun-results) scored **36,058/39,988 Top-1** and **37,582/39,988 Top-5**. Top-1 differed from the original run by one reaction. Both scores match Table 3 to one decimal place.
 
 ### Single-prediction evaluation
 
@@ -115,23 +123,28 @@ For one prediction per reaction, use the original [Python 3.7 environment](envir
 ```bash
 conda env create -f environment.yml
 conda activate latentrxnflow-py37
+python download_assets.py
 python eval_multigpu.py --config configs/reproduce_epoch490_test_9017.yaml
 ```
 
 Check the log for `[Checkpoint] loaded.` before interpreting the score. The single-prediction evaluator can continue with random weights if the checkpoint is missing.
 
-The expected `ode_delta` accuracy is approximately **90.17%**. For validation, place `data/valid_data_rr_only_condition.pickle` alongside the test file and use [configs/reproduce_epoch490_valid.yaml](configs/reproduce_epoch490_valid.yaml).
+The expected `ode_delta` accuracy is approximately **90.17%**. For validation, run `python download_assets.py --only valid` and use [configs/reproduce_epoch490_valid.yaml](configs/reproduce_epoch490_valid.yaml).
 
 ## Training
 
-Create and activate the [Python 3.7 environment](#single-prediction-evaluation) from the repository root. Prepare NERF-format pickles containing lists of reaction dictionaries. The [data guide](data/README.md) describes the graph and token fields. For fingerprint conditioning, include `condition_fp` and `condition_num`.
+Create and activate the [Python 3.7 environment](#single-prediction-evaluation), then download the training and validation splits.
 
-In [configs/base.yaml](configs/base.yaml), update these two entries under the existing `data` section, keeping the other settings.
+```bash
+python download_assets.py --only train valid
+```
+
+In [configs/base.yaml](configs/base.yaml), set the following paths under the existing `data` section. Keep the other settings unchanged.
 
 ```yaml
 data:
-  train_pickle_path: data/train_reactions.pkl
-  eval_pickle_path: data/valid_reactions.pkl
+  train_pickle_path: data/train_data_rr_only_condition.pickle
+  eval_pickle_path: data/valid_data_rr_only_condition.pickle
 ```
 
 For a single dataset, leave both paths null and set `pickle_path`, `train_ratio` and `eval_ratio` under `data`. The [training script](train_latentrxnflow.py) logs to Weights & Biases, so sign in before starting.
